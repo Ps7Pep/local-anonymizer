@@ -63,7 +63,7 @@ Si quieres probar la herramienta antes de utilizar tus propios datos, `sample_da
 
 **Modo multi-fichero:** cada línea también está repartida en 5 ficheros, uno por dominio CCI-SNS (`<línea>_D1_funcional_motor.csv` … `<línea>_D5_social_contextual.csv`, en la misma carpeta). Sube a la vez los 5 ficheros de una línea (arrastra varios ficheros, o Ctrl+clic en el selector): el resultado es idéntico al del fichero único de esa línea.
 
-Formato: `patient_id, fecha, variable, valor` — `variable` es el nombre del catálogo y `valor` es lo que habría en el registro clínico: la **puntuación cruda del instrumento** cuando la categoría define un rango (Barthel 0–100, MMSE 0–30, Braden, GAD-7, Zarit, IMC, glucemia…) y, si no, la etiqueta de la categoría. Datos completamente sintéticos; no incluyen información real de pacientes.
+Formato: `patient_id, fecha, variable, valor` — `variable` es el nombre del catálogo y `valor` es lo que habría en el **registro de origen**, no la categoría del catálogo: el **valor crudo** siempre que lo haya (edad en años, Barthel 0–100, MMSE 0–30, Braden, GAD-7, Zarit, IMC con un decimal, UCLA-3 3–9, glucemia, ítem de vivienda de Gijón 1–5…), una **escala propia** para algunos códigos cerrados (audición, autocuidado, dolor crónico) y, si no, la etiqueta de la categoría. Datos completamente sintéticos; no incluyen información real de pacientes.
 
 ## Formato del CSV de entrada
 
@@ -140,19 +140,19 @@ Los valores ausentes (NaN) se imputan automáticamente sobre los valores origina
 
 Nada queda fuera de una generalización en silencio: los valores numéricos fuera de los puntos de corte pasan a `Fuera de rango`, los vacíos o no numéricos en un ítem con intervalos a `Desconocido`, y los recuentos (y los valores sin categoría asignada) se muestran en los resultados y en el informe.
 
-**Edad y catálogo CCI-SNS.** Las extracciones se mapean en el portal CCI-SNS a las categorías de la variable *Edad* (D5V14) del catálogo, con un código cerrado por franja. Una franja que cruza una frontera del catálogo (1, 2, 6, 12, 18, 65, 75, 90 años) ya no se puede asignar y se pierde la variable entera. Por eso cada cuasi-identificador numérico ofrece la opción **«Franjas del catálogo CCI-SNS (Edad, D5V14)»**. Viene marcada por defecto cuando el nombre del ítem parece edad (`edad`, `edat`, `age`) y se puede desmarcar. Marcada, las franjas son fijas y no se pueden modificar:
+**Edad y catálogo CCI-SNS.** Después de la anonimización, fuera de esta herramienta, cada ítem de la extracción se mapea a las categorías del catálogo CCI-SNS. Los datos de origen no tienen que coincidir con el catálogo: puntuaciones crudas, códigos propios, escalas con más o menos grados y nombres de ítem distintos son válidos. La herramienta solo garantiza una cosa: cuando generaliza la edad para la k, ninguna franja cruza un corte de la variable *Edad* (D5V14: 1, 2, 6, 12, 18, 46, 65, 75, 90 años), de modo que cada franja publicada cae en una sola categoría y el mapeo no es ambiguo. Por eso cada cuasi-identificador numérico ofrece la opción **«Franjas del catálogo CCI-SNS (Edad, D5V14)»**. Viene marcada por defecto cuando el nombre del ítem parece edad (`edad`, `edat`, `age`) y se puede desmarcar. Marcada, las franjas son fijas y no se pueden modificar (catálogo del 26-11-2026):
 
-| Etiqueta (años cumplidos) | `0` | `1` | `2-5` | `6-11` | `12-17` | `18-64` | `65-74` | `75-89` | `90-130` |
-|---|---|---|---|---|---|---|---|---|---|
-| Categoría del catálogo | ninguna¹ | C03 Lactante | C04 Preescolar | C05 Escolar | C06 Adolescente | C07 Adulto | C08 Persona mayor | C09 Edad avanzada | C10 Edad muy avanzada |
+| Etiqueta (años cumplidos) | `0` | `1` | `2-5` | `6-11` | `12-17` | `18-45` | `46-64` | `65-74` | `75-89` | `90-130` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Categoría del catálogo | ninguna¹ | C03 Lactante | C04 Infancia | C05 Escolar | C06 Adolescencia | C07 Adulto joven | C08 Adulto maduro | C09 Persona mayor | C10 Edad avanzada | C11 Edad muy avanzada |
 
-¹ Distinguir recién nacido (C01/C02) de lactante (C03) requiere la edad en días y las semanas de gestación, así que `0` queda sin categoría. `Desconocido` y `Fuera de rango` también quedan sin categoría. En un ítem alineado la edad ausente **no se imputa**, porque una mediana recibiría una categoría inventada. El backend rechaza cualquier otra configuración para un ítem alineado (ni cortes internos ni guiones que no sean ASCII). El informe incluye la tabla etiqueta → categoría con la fecha del catálogo.
+¹ Distinguir recién nacido (C01/C02) de lactante (C03) requiere la edad en días y las semanas de gestación, así que `0` queda sin categoría. `Desconocido` y `Fuera de rango` también quedan sin categoría. En un ítem alineado la edad ausente **no se imputa**, porque una mediana recibiría una categoría inventada. El backend rechaza cualquier otra configuración para un ítem alineado (ni cortes internos ni guiones que no sean ASCII). El informe incluye la tabla etiqueta → categoría con la fecha del catálogo: es la que usa el mapeo posterior.
 
 ### Fase 4 — K-anonimidad y resultados
 
 - **Simulación previa**: muestra el impacto de k=2, 3, 4, 5 antes de ejecutar
 - **Parámetro k**: cada combinación de cuasi-identificadores debe tener ≥ k pacientes
-- **Firma longitudinal**: la combinación de un paciente es el conjunto de todos los valores que toma cada cuasi-identificador a lo largo de sus visitas (p. ej. franja de edad `18-64 | 65-74`), de modo que k se cumple también cuando un cuasi-identificador cambia entre visitas
+- **Firma longitudinal**: la combinación de un paciente es el conjunto de todos los valores que toma cada cuasi-identificador a lo largo de sus visitas (p. ej. franja de edad `18-45 | 46-64`), de modo que k se cumple también cuando un cuasi-identificador cambia entre visitas
 - **Suprimir el valor antes que el paciente** (opción por ítem, activada por defecto en los ítems alineados con el catálogo): si un paciente queda en un grupo de menos de k, primero se cambian sus valores de esos ítems por `Desconocido` y se vuelve a comprobar k. Nunca se unen categorías, así que todo valor publicado se puede seguir mapeando (el valor suprimido simplemente queda sin categoría). Los pacientes que ya cumplían k no se tocan
 - **Supresión**: los pacientes que siguen en grupos por debajo de k se eliminan del dataset final
 - **Métricas**: flujo de pacientes, distribución de clases de equivalencia, grupos suprimidos

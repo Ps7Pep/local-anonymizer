@@ -51,28 +51,33 @@ _SIG_SEP = "\x1f"
 # Per això un ítem alineat no admet cap altra configuració, ni talls interns.
 #
 # Edat (D5V14): anys complerts, intervals [a, b) sobre l'edat real, de manera
-# que 64,9 cau a «18-64», igual que «64 anys complerts» al portal. «0» no té
+# que 45,9 cau a «18-45», igual que «45 anys complerts» al portal. «0» no té
 # categoria: separar nounat (C01/C02) de lactant (C03) demana l'edat en dies i
 # les setmanes de gestació. Un buit queda «Desconocido» i el que surt de
 # [0, 131) «Fuera de rango»: el portal deixa tots dos sense categoria.
+#
+# Les dades d'origen no han de coincidir amb el catàleg (el mapeig posterior,
+# fora d'aquesta eina, porta cada ítem a les seves categories). L'únic que
+# l'eina garanteix és que una franja de k no creua cap tall del catàleg.
 CATALOG_SCHEMES = {
     "cci_sns_edad": {
         "var_id":       "D5V14",
         "variable":     "Edad",
         "catalog_file": "cci-sns-portal · pesos/data/categorias_cci_sns_provisional.csv",
-        "catalog_date": "2026-11-25",
-        "bins":   [0, 1, 2, 6, 12, 18, 65, 75, 90, 131],
-        "labels": ["0", "1", "2-5", "6-11", "12-17", "18-64", "65-74", "75-89", "90-130"],
+        "catalog_date": "2026-11-26",
+        "bins":   [0, 1, 2, 6, 12, 18, 46, 65, 75, 90, 131],
+        "labels": ["0", "1", "2-5", "6-11", "12-17", "18-45", "46-64", "65-74", "75-89", "90-130"],
         "categories": [
             None,
             {"id": "D5V14C03", "name": "Lactante"},
-            {"id": "D5V14C04", "name": "Preescolar"},
+            {"id": "D5V14C04", "name": "Infancia"},
             {"id": "D5V14C05", "name": "Escolar"},
-            {"id": "D5V14C06", "name": "Adolescente"},
-            {"id": "D5V14C07", "name": "Adulto"},
-            {"id": "D5V14C08", "name": "Persona mayor"},
-            {"id": "D5V14C09", "name": "Edad avanzada"},
-            {"id": "D5V14C10", "name": "Edad muy avanzada"},
+            {"id": "D5V14C06", "name": "Adolescencia"},
+            {"id": "D5V14C07", "name": "Adulto joven"},
+            {"id": "D5V14C08", "name": "Adulto maduro"},
+            {"id": "D5V14C09", "name": "Persona mayor"},
+            {"id": "D5V14C10", "name": "Edad avanzada"},
+            {"id": "D5V14C11", "name": "Edad muy avanzada"},
         ],
     },
 }
@@ -540,7 +545,7 @@ def apply_k_anonymity(df: pd.DataFrame, quasi_id_items: list[str], k: int,
 
     Signatura longitudinal: per a cada (pacient, QI) es pren el conjunt de
     valors distints que el pacient té al llarg de totes les visites (p. ex.
-    `18-64|65-74`), no només un d'ells. Així k es calcula sobre tot el que es
+    `18-45|46-64`), no només un d'ells. Així k es calcula sobre tot el que es
     publica, i un QI que canvia entre visites no deixa passar perfils únics.
 
     `suppress_value_items` («suprimir el valor abans que el pacient»): abans

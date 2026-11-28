@@ -63,7 +63,7 @@ Si vols provar l'eina abans d'utilitzar les teves pròpies dades, `sample_data/`
 
 **Mode multi-fitxer:** cada línia també està repartida en 5 fitxers, un per domini CCI-SNS (`<línia>_D1_funcional_motor.csv` … `<línia>_D5_social_contextual.csv`, a la mateixa carpeta). Puja alhora els 5 fitxers d'una línia (arrossega diversos fitxers, o Ctrl+clic al selector): el resultat és idèntic al del fitxer únic d'aquesta línia.
 
-Format: `patient_id, fecha, variable, valor` — `variable` és el nom del catàleg i `valor` és el que hi hauria al registre clínic: la **puntuació crua de l'instrument** quan la categoria defineix un rang (Barthel 0–100, MMSE 0–30, Braden, GAD-7, Zarit, IMC, glucèmia…) i, si no, l'etiqueta de la categoria. Dades completament sintètiques; no inclouen informació real de pacients.
+Format: `patient_id, fecha, variable, valor` — `variable` és el nom del catàleg i `valor` és el que hi hauria al **registre d'origen**, no la categoria del catàleg: el **valor cru** sempre que n'hi hagi (edat en anys, Barthel 0–100, MMSE 0–30, Braden, GAD-7, Zarit, IMC amb un decimal, UCLA-3 3–9, glucèmia, ítem d'habitatge de Gijón 1–5…), una **escala pròpia** per a alguns codis tancats (audició, autocura, dolor crònic) i, si no, l'etiqueta de la categoria. Dades completament sintètiques; no inclouen informació real de pacients.
 
 ## Format del CSV d'entrada
 
@@ -140,19 +140,19 @@ Els valors absents (NaN) s'imputen automàticament sobre els valors originals, a
 
 Res no queda fora d'una generalització en silenci: els valors numèrics fora dels punts de tall passen a `Fuera de rango`, els buits o no numèrics en un ítem amb intervals a `Desconocido`, i els recomptes (i els valors sense categoria assignada) es mostren als resultats i a l'informe.
 
-**Edat i catàleg CCI-SNS.** Les extraccions es mapegen al portal CCI-SNS a les categories de la variable *Edad* (D5V14) del catàleg, amb un codi tancat per franja. Una franja que travessa una frontera del catàleg (1, 2, 6, 12, 18, 65, 75, 90 anys) ja no es pot assignar i es perd la variable sencera. Per això cada quasi-identificador numèric ofereix l'opció **«Franges del catàleg CCI-SNS (Edat, D5V14)»**. Surt marcada per defecte quan el nom de l'ítem sembla edat (`edad`, `edat`, `age`) i es pot desmarcar. Marcada, les franges són fixes i no es poden modificar:
+**Edat i catàleg CCI-SNS.** Després de l'anonimització, fora d'aquesta eina, cada ítem de l'extracció es mapeja a les categories del catàleg CCI-SNS. Les dades d'origen no han de coincidir amb el catàleg: puntuacions crues, codis propis, escales amb més o menys graus i noms d'ítem diferents són vàlids. L'eina només garanteix una cosa: quan generalitza l'edat per a la k, cap franja no creua cap tall de la variable *Edad* (D5V14: 1, 2, 6, 12, 18, 46, 65, 75, 90 anys), de manera que cada franja publicada cau en una sola categoria i el mapeig no és ambigu. Per això cada quasi-identificador numèric ofereix l'opció **«Franges del catàleg CCI-SNS (Edat, D5V14)»**. Surt marcada per defecte quan el nom de l'ítem sembla edat (`edad`, `edat`, `age`) i es pot desmarcar. Marcada, les franges són fixes i no es poden modificar (catàleg del 26-11-2026):
 
-| Etiqueta (anys complerts) | `0` | `1` | `2-5` | `6-11` | `12-17` | `18-64` | `65-74` | `75-89` | `90-130` |
-|---|---|---|---|---|---|---|---|---|---|
-| Categoria del catàleg | cap¹ | C03 Lactante | C04 Preescolar | C05 Escolar | C06 Adolescente | C07 Adulto | C08 Persona mayor | C09 Edad avanzada | C10 Edad muy avanzada |
+| Etiqueta (anys complerts) | `0` | `1` | `2-5` | `6-11` | `12-17` | `18-45` | `46-64` | `65-74` | `75-89` | `90-130` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Categoria del catàleg | cap¹ | C03 Lactante | C04 Infancia | C05 Escolar | C06 Adolescencia | C07 Adulto joven | C08 Adulto maduro | C09 Persona mayor | C10 Edad avanzada | C11 Edad muy avanzada |
 
-¹ Distingir nounat (C01/C02) de lactant (C03) demana l'edat en dies i les setmanes de gestació, de manera que `0` queda sense categoria. `Desconocido` i `Fuera de rango` també queden sense categoria. En un ítem alineat l'edat absent **no s'imputa**, perquè una mediana rebria una categoria inventada. El backend rebutja qualsevol altra configuració per a un ítem alineat (ni talls interns ni guions que no siguin ASCII). L'informe inclou la taula etiqueta → categoria amb la data del catàleg.
+¹ Distingir nounat (C01/C02) de lactant (C03) demana l'edat en dies i les setmanes de gestació, de manera que `0` queda sense categoria. `Desconocido` i `Fuera de rango` també queden sense categoria. En un ítem alineat l'edat absent **no s'imputa**, perquè una mediana rebria una categoria inventada. El backend rebutja qualsevol altra configuració per a un ítem alineat (ni talls interns ni guions que no siguin ASCII). L'informe inclou la taula etiqueta → categoria amb la data del catàleg: és la que fa servir el mapeig posterior.
 
 ### Fase 4 — K-anonimitat i resultats
 
 - **Simulació prèvia**: mostra l'impacte de k=2, 3, 4, 5 abans d'executar
 - **Paràmetre k**: cada combinació de quasi-identificadors ha de tenir ≥ k pacients
-- **Signatura longitudinal**: la combinació d'un pacient és el conjunt de tots els valors que pren cada quasi-identificador al llarg de les seves visites (p. ex. franja d'edat `18-64 | 65-74`), de manera que k es compleix també quan un quasi-identificador canvia entre visites
+- **Signatura longitudinal**: la combinació d'un pacient és el conjunt de tots els valors que pren cada quasi-identificador al llarg de les seves visites (p. ex. franja d'edat `18-45 | 46-64`), de manera que k es compleix també quan un quasi-identificador canvia entre visites
 - **Suprimir el valor abans que el pacient** (opció per ítem, activada per defecte als ítems alineats amb el catàleg): si un pacient queda en un grup de menys de k, primer es canvien els seus valors d'aquests ítems per `Desconocido` i es torna a comprovar k. Mai no s'uneixen categories, de manera que tot valor publicat es pot continuar mapejant (el valor suprimit simplement queda sense categoria). Els pacients que ja complien k no es toquen
 - **Supressió**: els pacients que continuen en grups per sota de k s'eliminen del dataset final
 - **Mètriques**: flux de pacients, distribució de classes d'equivalència, grups suprimits

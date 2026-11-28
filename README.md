@@ -86,7 +86,7 @@ If you want to test the tool before using your own data, `sample_data/` contains
 
 **Multi-file mode:** each line is also split into 5 files, one per CCI-SNS domain (`<line>_D1_funcional_motor.csv` … `<line>_D5_social_contextual.csv`, same folder). Upload the 5 files of one line together (drag & drop several files, or Ctrl+click in the file picker): the result is identical to uploading that line's single file.
 
-Format: `patient_id, fecha, variable, valor` — `variable` is the catalogue name and `valor` is what a clinical record would hold: the **raw instrument score** when the category defines a range (Barthel 0–100, MMSE 0–30, Braden, GAD-7, Zarit, BMI, glycaemia…), otherwise the category label. All data is entirely synthetic; no real patient information is involved.
+Format: `patient_id, fecha, variable, valor` — `variable` is the catalogue name and `valor` is what the **source record** would hold, not the catalogue category: the **raw value** whenever there is one (age in years, Barthel 0–100, MMSE 0–30, Braden, GAD-7, Zarit, BMI with one decimal, UCLA-3 3–9, glycaemia, Gijón housing item 1–5…), a **local scale** for some closed codes (hearing, self-care, chronic pain), otherwise the category label. All data is entirely synthetic; no real patient information is involved.
 
 ## Input CSV format
 
@@ -172,19 +172,19 @@ Missing values (NaN) are automatically imputed on the original values, before ge
 
 Nothing falls out of a generalization silently: numeric values outside the cut points become `Fuera de rango`, empty or non-numeric values in a binned item become `Desconocido`, and the counts (plus values without a category mapping) are shown in the results and in the report.
 
-**Age and the CCI-SNS catalogue.** The extracts are mapped in the CCI-SNS portal to the categories of the catalogue variable *Edad* (D5V14), one closed code per age band. A band that crosses a catalogue boundary (1, 2, 6, 12, 18, 65, 75, 90 years) can no longer be assigned, and the whole variable is lost. Every numeric quasi-identifier therefore offers a **"CCI-SNS catalogue ranges (Age, D5V14)"** option. It is ticked by default when the item name looks like age (`edad`, `edat`, `age`), and can be unticked. When ticked, the ranges are fixed and cannot be edited:
+**Age and the CCI-SNS catalogue.** After anonymization, outside this tool, each item of the extract is mapped to the categories of the CCI-SNS catalogue. Source data does not have to match the catalogue: raw scores, local codes, scales with more or fewer grades and different item names are all fine. The tool only guarantees one thing: when it generalizes age for k, no band crosses a cut of the catalogue variable *Edad* (D5V14: 1, 2, 6, 12, 18, 46, 65, 75, 90 years), so each released band falls in exactly one category and the mapping is unambiguous. Every numeric quasi-identifier therefore offers a **"CCI-SNS catalogue ranges (Age, D5V14)"** option. It is ticked by default when the item name looks like age (`edad`, `edat`, `age`), and can be unticked. When ticked, the ranges are fixed and cannot be edited (catalogue of 2026-11-26):
 
-| Label (completed years) | `0` | `1` | `2-5` | `6-11` | `12-17` | `18-64` | `65-74` | `75-89` | `90-130` |
-|---|---|---|---|---|---|---|---|---|---|
-| Catalogue category | none¹ | C03 Lactante | C04 Preescolar | C05 Escolar | C06 Adolescente | C07 Adulto | C08 Persona mayor | C09 Edad avanzada | C10 Edad muy avanzada |
+| Label (completed years) | `0` | `1` | `2-5` | `6-11` | `12-17` | `18-45` | `46-64` | `65-74` | `75-89` | `90-130` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Catalogue category | none¹ | C03 Lactante | C04 Infancia | C05 Escolar | C06 Adolescencia | C07 Adulto joven | C08 Adulto maduro | C09 Persona mayor | C10 Edad avanzada | C11 Edad muy avanzada |
 
-¹ Telling a newborn (C01/C02) from an infant (C03) needs age in days and gestational weeks, so `0` stays without a category. `Desconocido` and `Fuera de rango` also stay without a category. Missing ages are **not imputed** on an aligned item, because a median would get an invented category. The backend rejects any other configuration for an aligned item (no internal cuts, ASCII hyphens). The report includes the label → category table with the catalogue date.
+¹ Telling a newborn (C01/C02) from an infant (C03) needs age in days and gestational weeks, so `0` stays without a category. `Desconocido` and `Fuera de rango` also stay without a category. Missing ages are **not imputed** on an aligned item, because a median would get an invented category. The backend rejects any other configuration for an aligned item (no internal cuts, ASCII hyphens). The report includes the label → category table with the catalogue date: the later mapping uses that table.
 
 ### Phase 4 — K-anonymity and results
 
 - **Preview simulation**: shows the impact of k=2, 3, 4, 5 before running
 - **Parameter k**: every quasi-identifier combination must appear in ≥ k patients
-- **Longitudinal signature**: a patient's combination is the set of all values each quasi-identifier takes across their visits (e.g. age band `18-64 | 65-74`), so k also holds when a quasi-identifier changes between visits
+- **Longitudinal signature**: a patient's combination is the set of all values each quasi-identifier takes across their visits (e.g. age band `18-45 | 46-64`), so k also holds when a quasi-identifier changes between visits
 - **Suppress the value before the patient** (per-item option, on by default for catalogue-aligned items): when a patient is in a group below k, their values of those items are first changed to `Desconocido` and k is checked again. Categories are never merged, so every released value can still be mapped (a suppressed value simply has no category). Patients who already met k are not touched
 - **Suppression**: patients still in groups below k are removed from the final dataset
 - **Metrics**: patient flow, equivalence class distribution, suppressed groups
@@ -306,8 +306,9 @@ The interface is available in **Catalan**, **Spanish** and **English**. Language
 
 `generate_synthetic.py` reads the CCI-SNS catalogue in `catalogo_cci_sns/` and produces one dataset per care line (AH, AP, LE): 2,000 patients × 2 assessments × the 42 active variables, modelled on a real clinical extract:
 
-- values are raw instrument scores (Barthel, Lawton, Braden, MNA-SF, MMSE, EVA, GAD-7, PHQ-9, DAST-10, Padua, glycaemia, Fried, number of drugs, BMI, MOS, De Jong Gierveld, Zarit, HLS19) whenever the category defines a range — applying the catalogue ranges gives exactly the category — and category labels otherwise. The generator stops if a scale no longer matches its variable's categories;
-- each patient has a fixed profile (sex, migration, TSI, health literacy, caregiver, GMA); age is computed at each assessment from the birth date, so it can go up by one year;
+- it simulates **source extracts, not the catalogue**: values are raw scores whenever possible (age from the birth date, Barthel, Lawton, Braden, MNA-SF, MMSE, EVA, GAD-7, PHQ-9, DAST-10, Padua, glycaemia, Gijón housing item, Fried, number of drugs, BMI, MOS, UCLA-3, Zarit, HLS19), local scales with their own labels for hearing, self-care and chronic pain, and category labels otherwise. `SCALES` records which source values belong to each category (the reference mapping), so the later mapping is always possible;
+- the generator **stops** only if the fixed k bands of the anonymizer (`CATALOG_SCHEMES`, age D5V14) no longer match the catalogue, because those bands are what guarantees the mapping. A scale that no longer matches its variable's categories is only a **warning**;
+- each patient has a fixed profile (sex, migration, TSI, health literacy, caregiver, GMA, baseline BMI); age is computed at each assessment from the birth date, so it can go up by one year, and the adult age mix follows the catalogue split 18–45 / 46–64;
 - a latent complexity level per patient, different per line (LE > AH > AP), drives the clinical variables; acute situations (haemodynamic instability, delirium, acute pain…) depend on the line and are mostly hospital episodes;
 - an assessment that was not done has no row; «No evaluable» appears only where the catalogue has it (more often with cognitive impairment); adult instruments are not recorded for minors.
 

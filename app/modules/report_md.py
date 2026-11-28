@@ -109,7 +109,7 @@ T = {
 "meth_step6_body":("S'ha aplicat el model de **k-anonimitat** (Sweeney, 2002) sobre les combinacions "
 "de quasi-identificadors generalitzats.\n\n"
 "1. Construeix la signatura de cada pacient: per a cada quasi-identificador, el conjunt de "
-"valors distints que pren al llarg de **totes** les seves visites (p. ex. `18-64 | 65-74`)\n"
+"valors distints que pren al llarg de **totes** les seves visites (p. ex. `18-45 | 46-64`)\n"
 "2. Agrupa els pacients per signatura i identifica els grups (classes d'equivalència) amb menys de **k** pacients\n"
 "3. Elimina tots els registres dels pacients en grups no conformes\n\n"
 "La supressió s'aplica a nivell de **pacient complet** per preservar la coherència del dataset. "
@@ -132,7 +132,7 @@ T = {
 "gen_log_unmapped":"Registres sense correspondència → etiqueta de no assignats",
 "gen_catalog_title":"Franges del catàleg CCI-SNS — {variable} ({var_id}), catàleg del {date}",
 "gen_catalog_intro":("Franges fixes, sense talls interns: cada etiqueta correspon a una sola categoria del catàleg, "
-"de manera que el portal CCI-SNS pot assignar cada registre sense aproximacions. "
+"de manera que el mapeig posterior a les categories del catàleg es fa amb aquesta taula, sense aproximacions. "
 "`Desconocido` i `Fuera de rango` queden sense categoria."),
 "gen_interval":"Interval (anys complerts)","gen_label":"Etiqueta","gen_category":"Categoria del catàleg",
 "gen_no_category":"_sense categoria: cal l'edat en dies i les setmanes de gestació_",
@@ -307,7 +307,7 @@ T["es"] = {
 "meth_step6_title":"Fase 5 — K-anonimidad por supresión",
 "meth_step6_body":("Se ha aplicado el modelo de **k-anonimidad** (Sweeney, 2002):\n\n"
 "1. Construye la firma de cada paciente: para cada cuasi-identificador, el conjunto de valores distintos "
-"que toma a lo largo de **todas** sus visitas (p. ej. `18-64 | 65-74`)\n"
+"que toma a lo largo de **todas** sus visitas (p. ej. `18-45 | 46-64`)\n"
 "2. Agrupa los pacientes por firma e identifica los grupos con menos de k pacientes\n"
 "3. Elimina todos los registros de pacientes en grupos no conformes\n\n"
 "La supresión se aplica a nivel de **paciente completo**. Como la firma incluye todos los valores "
@@ -326,7 +326,7 @@ T["es"] = {
 "gen_log_unmapped":"Registros sin correspondencia → etiqueta de no asignados",
 "gen_catalog_title":"Franjas del catálogo CCI-SNS — {variable} ({var_id}), catálogo del {date}",
 "gen_catalog_intro":("Franjas fijas, sin cortes internos: cada etiqueta corresponde a una sola categoría del catálogo, "
-"de modo que el portal CCI-SNS puede asignar cada registro sin aproximaciones. "
+"de modo que el mapeo posterior a las categorías del catálogo se hace con esta tabla, sin aproximaciones. "
 "`Desconocido` y `Fuera de rango` quedan sin categoría."),
 "gen_interval":"Intervalo (años cumplidos)","gen_label":"Etiqueta","gen_category":"Categoría del catálogo",
 "gen_no_category":"_sin categoría: requiere la edad en días y las semanas de gestación_",
@@ -493,7 +493,7 @@ T["en"] = {
 "meth_step6_title":"Phase 5 — K-anonymity by Suppression",
 "meth_step6_body":("The **k-anonymity** model (Sweeney, 2002) was applied:\n\n"
 "1. Build each patient's signature: for every quasi-identifier, the set of distinct values it "
-"takes across **all** of the patient's visits (e.g. `18-64 | 65-74`)\n"
+"takes across **all** of the patient's visits (e.g. `18-45 | 46-64`)\n"
 "2. Group patients by signature and identify equivalence classes with fewer than k patients\n"
 "3. Remove all records of patients in non-conforming groups\n\n"
 "Suppression is applied at the **full patient level** to preserve dataset coherence. Because the "
@@ -513,7 +513,7 @@ T["en"] = {
 "gen_log_unmapped":"Records without a mapping → unassigned label",
 "gen_catalog_title":"CCI-SNS catalogue ranges — {variable} ({var_id}), catalogue of {date}",
 "gen_catalog_intro":("Fixed ranges, no internal cuts: each label corresponds to exactly one catalogue category, "
-"so the CCI-SNS portal can assign every record without approximation. "
+"so the later mapping to the catalogue categories is done with this table, without approximation. "
 "`Desconocido` and `Fuera de rango` remain without a category."),
 "gen_interval":"Interval (completed years)","gen_label":"Label","gen_category":"Catalogue category",
 "gen_no_category":"_no category: requires age in days and gestational weeks_",

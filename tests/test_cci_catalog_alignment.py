@@ -1,12 +1,12 @@
 """
-CCI-SNS catalogue alignment (v4.3.0).
+CCI-SNS catalogue alignment (v4.3.0, bands of the 2026-11-26 catalogue since v4.4.0).
 
 The CCI-SNS portal maps each released age band to exactly one category of the
 catalogue (Edad, D5V14) using closed codes. A band that crosses a catalogue
-boundary (1, 2, 6, 12, 18, 65, 75, 90 years) can no longer be assigned, and the
+boundary (1, 2, 6, 12, 18, 46, 65, 75, 90 years) can no longer be assigned, and the
 whole variable is lost. So, for an item aligned with the catalogue:
 
-  1. the only labels that can leave the tool are the nine catalogue bands,
+  1. the only labels that can leave the tool are the ten catalogue bands,
      plus «Desconocido» and «Fuera de rango» (both unmapped in the portal);
   2. the backend accepts exactly that scheme, nothing else (no internal cuts);
   3. a missing age is not imputed (a median would get an invented category);
@@ -39,14 +39,16 @@ from app.modules.anonymizer import (
 client = TestClient(app)
 SCHEME = CATALOG_SCHEMES["cci_sns_edad"]
 
-# What the portal accepts, written independently of the scheme: closed intervals
-# of completed years → closed code. Every released label must be one of these.
+# What the later mapping accepts (catalogue of 2026-11-26), written independently
+# of the scheme: closed intervals of completed years → category. Every released
+# label must be one of these.
 PORTAL_BANDS = [(0, 0, "0"), (1, 1, "1"), (2, 5, "2-5"), (6, 11, "6-11"), (12, 17, "12-17"),
-                (18, 64, "18-64"), (65, 74, "65-74"), (75, 89, "75-89"), (90, 130, "90-130")]
+                (18, 45, "18-45"), (46, 64, "46-64"), (65, 74, "65-74"), (75, 89, "75-89"),
+                (90, 130, "90-130")]
 PORTAL_CATEGORY = {"0": None, "1": "D5V14C03", "2-5": "D5V14C04", "6-11": "D5V14C05",
-                   "12-17": "D5V14C06", "18-64": "D5V14C07", "65-74": "D5V14C08",
-                   "75-89": "D5V14C09", "90-130": "D5V14C10"}
-CATALOG_BOUNDARIES = {1, 2, 6, 12, 18, 65, 75, 90}
+                   "12-17": "D5V14C06", "18-45": "D5V14C07", "46-64": "D5V14C08",
+                   "65-74": "D5V14C09", "75-89": "D5V14C10", "90-130": "D5V14C11"}
+CATALOG_BOUNDARIES = {1, 2, 6, 12, 18, 46, 65, 75, 90}
 ALLOWED = {lbl for _, _, lbl in PORTAL_BANDS} | {UNKNOWN_LABEL, OUT_OF_RANGE_LABEL}
 
 ALIGNED = {"type": "bins", "catalog": "cci_sns_edad",
@@ -105,7 +107,7 @@ def test_no_band_crosses_a_catalogue_boundary():
 
 def test_every_age_lands_in_its_portal_band():
     rng = random.Random(1)
-    ages = list(range(0, 131)) + [rng.uniform(0, 131) for _ in range(3000)] + [64.999, 0.01, 130.99]
+    ages = list(range(0, 131)) + [rng.uniform(0, 131) for _ in range(3000)] + [45.999, 46, 64.999, 0.01, 130.99]
     df = _df([(f"P{i}", 0, "Edad", str(a)) for i, a in enumerate(ages)])
     out, log = apply_generalizations(df, {"Edad": ALIGNED})
     for age, lbl in zip(ages, out["valor"]):
@@ -127,7 +129,7 @@ def test_scheme_wins_over_whatever_the_config_carries():
     bad = dict(ALIGNED, bins=[0, 40, 131], labels=["0-39", "40-130"])
     df = _df([("P1", 0, "Edad", "50")])
     out, _ = apply_generalizations(df, {"Edad": bad})
-    assert out["valor"].iloc[0] == "18-64"
+    assert out["valor"].iloc[0] == "46-64"
 
 
 # ── 2. Backend accepts exactly the scheme ─────────────────────────────────────
@@ -138,12 +140,15 @@ CSV_SMALL = ("patient_id,fecha,variable,valor\n"
 
 
 @pytest.mark.parametrize("cfg", [
-    # internal cuts inside a catalogue band (18-39 / 40-64): rejected, no subdivisions
-    dict(ALIGNED, bins=[0, 1, 2, 6, 12, 18, 40, 65, 75, 90, 131],
-         labels=["0", "1", "2-5", "6-11", "12-17", "18-39", "40-64", "65-74", "75-89", "90-130"]),
-    dict(ALIGNED, labels=["0", "1", "2–5", "6–11", "12–17", "18–64", "65–74", "75–89", "90–130"]),  # en dash
-    dict(ALIGNED, bins=[0, 1, 2, 6, 12, 18, 65, 75, 131], labels=SCHEME["labels"][:-2] + ["75-130"]),
-    dict(ALIGNED, bins=[0, 1, 2, 6, 12, 18, 65, 75, 90, 120]),
+    # internal cuts inside a catalogue band (18-29 / 30-45): rejected, no subdivisions
+    dict(ALIGNED, bins=[0, 1, 2, 6, 12, 18, 30, 46, 65, 75, 90, 131],
+         labels=["0", "1", "2-5", "6-11", "12-17", "18-29", "30-45", "46-64", "65-74", "75-89", "90-130"]),
+    dict(ALIGNED, labels=["0", "1", "2–5", "6–11", "12–17", "18–45", "46–64", "65–74", "75–89", "90–130"]),  # en dash
+    dict(ALIGNED, bins=[0, 1, 2, 6, 12, 18, 46, 65, 75, 131], labels=SCHEME["labels"][:-2] + ["75-130"]),
+    # the pre-2026-11-26 scheme (one 18-64 band) crosses the new 46 cut
+    dict(ALIGNED, bins=[0, 1, 2, 6, 12, 18, 65, 75, 90, 131],
+         labels=["0", "1", "2-5", "6-11", "12-17", "18-64", "65-74", "75-89", "90-130"]),
+    dict(ALIGNED, bins=[0, 1, 2, 6, 12, 18, 46, 65, 75, 90, 120]),
     dict(ALIGNED, labels=list(reversed(SCHEME["labels"]))),
     dict(ALIGNED, bins=None),
     dict(ALIGNED, catalog="cci_sns_edad_v2"),
@@ -180,10 +185,10 @@ def test_missing_age_is_not_imputed_when_aligned():
     assert "Edad" not in res["imputation_log"]
     assert res["generalization_log"]["Edad"]["n_non_numeric"] == 1
     df_out = sessions[sid]["dfs_anonymized"]["d.csv"]
-    # P3's empty age stays «Desconocido» (the median, 35, would have become «18-64»);
+    # P3's empty age stays «Desconocido» (the median, 35, would have become «18-45»);
     # P4 (70, F) is alone at k=2, loses the age value and joins P3
     edad = df_out[df_out["item"] == "Edad"]["valor"].value_counts().to_dict()
-    assert edad == {"18-64": 2, UNKNOWN_LABEL: 2}, edad
+    assert edad == {"18-45": 2, UNKNOWN_LABEL: 2}, edad
     assert res["n_suppressed_patients"] == 0 and res["value_suppressed"] == {"Edad": 1}
     sessions.pop(sid, None)
 
@@ -211,7 +216,7 @@ def _rows_for(patients):
 
 def test_rare_ages_lose_the_value_not_the_patient():
     df = _rows_for({
-        "A": {"Edad": "18-64", "Sexo": "M"}, "B": {"Edad": "18-64", "Sexo": "M"},
+        "A": {"Edad": "18-45", "Sexo": "M"}, "B": {"Edad": "18-45", "Sexo": "M"},
         "C": {"Edad": "90-130", "Sexo": "M"},       # alone in its band
         "D": {"Edad": "2-5", "Sexo": "M"},          # alone in its band
     })
@@ -224,14 +229,14 @@ def test_rare_ages_lose_the_value_not_the_patient():
     assert res["n_value_suppressed_patients"] == 2 and res["value_suppressed"] == {"Edad": 2}
     assert res["n_value_suppressed_records"] == 2
     edad = out[out["item"] == "Edad"].set_index("pacient")["valor"].to_dict()
-    assert edad == {"A": "18-64", "B": "18-64", "C": UNKNOWN_LABEL, "D": UNKNOWN_LABEL}
+    assert edad == {"A": "18-45", "B": "18-45", "C": UNKNOWN_LABEL, "D": UNKNOWN_LABEL}
     # the rest of C and D is released untouched
     assert set(out[out["item"] == "barthel"]["pacient"]) == {"A", "B", "C", "D"}
 
 
 def test_patient_is_removed_when_value_suppression_is_not_enough():
     df = _rows_for({
-        "A": {"Edad": "18-64", "Sexo": "M"}, "B": {"Edad": "18-64", "Sexo": "M"},
+        "A": {"Edad": "18-45", "Sexo": "M"}, "B": {"Edad": "18-45", "Sexo": "M"},
         "C": {"Edad": "90-130", "Sexo": "X"},       # still alone as (Desconocido, X)
     })
     res = apply_k_anonymity(df, ["Edad", "Sexo"], 2, ["Edad"])
@@ -241,7 +246,7 @@ def test_patient_is_removed_when_value_suppression_is_not_enough():
 
 def test_no_record_is_invented_for_a_patient_without_the_item():
     df = _rows_for({"A": {"Sexo": "M"}, "B": {"Sexo": "M"}, "C": {"Sexo": "F"},
-                    "D": {"Edad": "18-64", "Sexo": "M"}, "E": {"Edad": "18-64", "Sexo": "M"}})
+                    "D": {"Edad": "18-45", "Sexo": "M"}, "E": {"Edad": "18-45", "Sexo": "M"}})
     res = apply_k_anonymity(df, ["Edad", "Sexo"], 2, ["Edad"])
     out = res["df_anonymized"]
     assert "C" not in set(out["pacient"])                       # nothing to suppress → removed
@@ -250,8 +255,8 @@ def test_no_record_is_invented_for_a_patient_without_the_item():
 
 def test_longitudinal_signature_suppresses_every_visit_value():
     df = _rows_for({
-        "A": {"Edad": ["18-64", "18-64"]}, "B": {"Edad": ["18-64", "18-64"]},
-        "C": {"Edad": ["18-64", "65-74"]},          # crossed 65 between visits: unique set
+        "A": {"Edad": ["18-45", "18-45"]}, "B": {"Edad": ["18-45", "18-45"]},
+        "C": {"Edad": ["18-45", "46-64"]},          # crossed 46 between visits: unique set
         "D": {"Edad": UNKNOWN_LABEL},
     })
     res = apply_k_anonymity(df, ["Edad"], 2, ["Edad"])
@@ -293,7 +298,7 @@ def test_released_ages_are_only_catalogue_bands_and_output_is_k_anonymous(seed):
     res   = apply_k_anonymity(df, quasi, k, ["Edad"])
     out   = res["df_anonymized"]
 
-    # 1. only the nine bands + Desconocido / Fuera de rango, never a merged band
+    # 1. only the ten bands + Desconocido / Fuera de rango, never a merged band
     assert set(out.loc[out["item"] == "Edad", "valor"]) <= ALLOWED
     # 2. the release really is k-anonymous over the published values
     assert apply_k_anonymity(out, quasi, k)["n_suppressed_patients"] == 0
@@ -353,7 +358,7 @@ def test_report_carries_the_catalogue_reference_table(sample_run):
     sid, _, res = sample_run
     md = client.get(f"/api/download/report/md/{sid}").text
     assert f"catálogo del {SCHEME['catalog_date']}" in md
-    assert "| \\[90, 131) | `90-130` | `D5V14C10` Edad muy avanzada |" in md
+    assert "| \\[90, 131) | `90-130` | `D5V14C11` Edad muy avanzada |" in md
     assert "| \\[1, 2) | `1` | `D5V14C03` Lactante |" in md
     assert "| \\[0, 1) | `0` | _sin categoría" in md
     assert "Valores ausentes no imputados" in md
@@ -362,7 +367,7 @@ def test_report_carries_the_catalogue_reference_table(sample_run):
         assert "Pacientes con valor suprimido" in md
 
     html = client.get(f"/api/download/report/html/{sid}").text
-    assert "D5V14C10" in html and "Edad muy avanzada" in html
+    assert "D5V14C11" in html and "Edad muy avanzada" in html
 
     js = client.get(f"/api/download/report/{sid}").json()
     ref = js["catalog_reference"]["cci_sns_edad"]
@@ -401,7 +406,10 @@ def test_scheme_matches_the_catalogue_copy():
 @pytest.mark.parametrize("old,new", [
     ("65–74 años", "65–79 años"),                 # a boundary moves
     ("Edad muy avanzada", "Muy mayor"),           # a category is renamed
-    ("D5V14,7,Adulto,18–64 años", "D5V14,7,Adulto,18–49 años\nD5V14,11,Adulto maduro,50–64 años"),
+    ("D5V14,8,Adulto maduro,46–64 años",          # a band is split
+     "D5V14,8,Adulto maduro,46–54 años\nD5V14,12,Adulto tardío,55–64 años"),
+    ("D5V14,7,Adulto joven,18–45 años",           # the 46 cut goes away
+     "D5V14,7,Adulto joven,18–64 años"),
 ])
 def test_generator_stops_when_the_catalogue_drifts(tmp_path, old, new):
     import generate_synthetic
@@ -410,3 +418,51 @@ def test_generator_stops_when_the_catalogue_drifts(tmp_path, old, new):
     (tmp_path / _CATALOG.name).write_text(text.replace(old, new, 1), encoding="utf-8")
     with pytest.raises(ValueError):
         generate_synthetic.check_catalog_schemes(str(tmp_path))
+
+
+# ── 7. Source data need not match the catalogue ──────────────────────────────
+# Only the fixed k bands stop the generator. A source scale that no longer has
+# one entry per catalogue category is a warning: the sample still simulates a
+# plausible extract, the reference mapping in SCALES needs a look.
+
+@needs_catalog
+def test_a_scale_that_drifts_from_the_catalogue_only_warns(tmp_path):
+    import generate_synthetic
+    (tmp_path / "variables_cci_sns.csv").write_bytes((_CATALOG.parent / "variables_cci_sns.csv").read_bytes())
+    old = "D5V02,3,No evaluable,,No evaluable,0,1,"
+    text = _CATALOG.read_text(encoding="utf-8")
+    assert old in text
+    (tmp_path / _CATALOG.name).write_text(
+        text.replace(old, "D5V02,3,Soledad grave,≥8,Soledad grave,0,0,\nD5V02,4,No evaluable,,No evaluable,0,1,"),
+        encoding="utf-8")
+    with pytest.warns(UserWarning, match="D5V02"):
+        catalog = generate_synthetic.load_catalog(str(tmp_path))
+    rows = generate_synthetic.generate_rows("LE", catalog, n_patients=50)
+    ucla = {r["valor"] for r in rows if r["variable"] == "Soledad no deseada"} - {"No evaluable", ""}
+    assert ucla and ucla <= {str(s) for s in range(3, 10)}
+
+
+@needs_catalog
+def test_sample_holds_source_values_that_map_to_one_category():
+    """The sample simulates source extracts (raw scores, own scales), and every
+    value maps to exactly one catalogue category through SCALES, the reference
+    mapping (the age, through the fixed k bands)."""
+    import generate_synthetic
+    catalog = {v["name"]: v for v in generate_synthetic.load_catalog(str(_CATALOG.parent))}
+    df = pd.read_csv(ROOT / "sample_data" / "AH" / "dataset_AH.csv", dtype=str, keep_default_na=False)
+    df = df[df["valor"] != ""]
+    for name, var in catalog.items():
+        vals = set(df.loc[df["variable"] == name, "valor"])
+        if name == "Edad":
+            assert all(v.isdigit() for v in vals)                   # completed years, not bands
+            continue
+        owners = {}
+        for i, level in enumerate(var["levels"]):
+            for x in level:
+                owners.setdefault(x if isinstance(x, str) else generate_synthetic._fmt(x), set()).add(i)
+        if var["no_eval"]:
+            owners.setdefault(var["no_eval"], set()).add(-1)
+        assert all(len(owners.get(v, ())) == 1 for v in vals), (name, sorted(v for v in vals if len(owners.get(v, ())) != 1)[:5])
+    bmi = pd.to_numeric(df.loc[df["variable"] == "Perfil antropométrico", "valor"])
+    assert (bmi % 1 != 0).any() and bmi.between(13, 55).all()          # raw BMI, one decimal
+    assert set(df.loc[df["variable"] == "Soledad no deseada", "valor"]) - {"No evaluable"} <= {str(s) for s in range(3, 10)}

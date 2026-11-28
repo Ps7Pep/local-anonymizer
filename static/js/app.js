@@ -797,7 +797,7 @@ function buildTypeConfig(name, profile, type, cfg) {
     var catBox  = (ageScheme() && profile.type === 'numeric')
       ? '<label class="check-label option-box option-accent">' +
           '<input type="checkbox" id="catalog-'+cid+'"'+(aligned ? ' checked' : '')+' onchange="toggleCatalog(this)">' +
-          '<span><strong>'+t('catalogToggle')+'</strong><span class="input-help" style="display:block;">'+t('catalogToggleHelp')+'</span></span>' +
+          '<span><strong>'+t('catalogToggle')+'</strong><span class="input-help" style="display:block;">'+fmt('catalogToggleHelp', {bands: esc(ageScheme().labels.join(', '))})+'</span></span>' +
         '</label>'
       : '';
     if (aligned) return catBox + buildCatalogPreview(profile);
@@ -808,14 +808,14 @@ function buildTypeConfig(name, profile, type, cfg) {
     return catBox + '<div class="input-group">' +
         '<label for="bins-'+cid+'">'+t('binsLabel')+'</label>' +
         '<div class="input-row">' +
-          '<input type="text" class="input-field" id="bins-'+cid+'" placeholder="0, 18, 40, 65, 120" value="'+esc(bins)+'" oninput="updateBinsPreview(this)">' +
+          '<input type="text" class="input-field" id="bins-'+cid+'" placeholder="0, 18, 46, 65, 131" value="'+esc(bins)+'" oninput="updateBinsPreview(this)">' +
           (canSuggest ? '<button type="button" class="btn btn-outline btn-sm" onclick="suggestBins(this)">'+t('btnSuggestBins')+'</button>' : '') +
         '</div>' +
         '<div class="input-help">'+t('binsHelp')+'</div>' +
       '</div>' +
       '<div class="input-group">' +
         '<label for="labels-'+cid+'">'+t('labelsLabel')+'</label>' +
-        '<input type="text" class="input-field" id="labels-'+cid+'" placeholder="0-17, 18-39, 40-64, 65+" value="'+esc(labels)+'" oninput="updateBinsPreview(this)">' +
+        '<input type="text" class="input-field" id="labels-'+cid+'" placeholder="0-17, 18-45, 46-64, 65+" value="'+esc(labels)+'" oninput="updateBinsPreview(this)">' +
         '<div class="input-help">'+t('labelsHelp')+'</div>' +
       '</div>' +
       '<div class="bins-preview" id="bins-preview-'+cid+'" aria-live="polite"></div>';

@@ -12,15 +12,21 @@ i a l'eina cada una és una sessió:
 
 Format llarg, com una extracció d'una CCAA: patient_id, fecha, variable, valor.
 `variable` és el nom de la variable al catàleg i `valor` és el que hi hauria al
-registre clínic:
-  - la PUNTUACIÓ CRUA de l'instrument quan la categoria en defineix el rang
-    (Barthel 0–100, MMSE 0–30, Braden, GAD-7, Zarit, IMC, glucèmia…);
+registre d'ORIGEN, no la categoria del catàleg (cada CCAA registra a la seva
+manera, i el mapeig a les categories es fa després de l'anonimització):
+  - la PUNTUACIÓ CRUA de l'instrument sempre que n'hi hagi (edat en anys,
+    Barthel 0–100, MMSE 0–30, Braden, GAD-7, Zarit, IMC amb un decimal,
+    UCLA-3 3–9, glucèmia, ítem d'habitatge de Gijón 1–5…);
+  - una ESCALA PRÒPIA raonable per a alguns codis tancats (audició,
+    autocura, dolor crònic), amb noms diferents dels del catàleg;
   - l'ETIQUETA de la categoria per a la resta (codis tancats, «No evaluable»…).
-Aplicant els trams del catàleg a la puntuació s'obté exactament la categoria.
+`SCALES` diu quins valors d'origen corresponen a cada categoria: és el mapeig
+de referència, i garanteix que el mapeig posterior és possible.
 
 Segueix la lògica d'un extracte real:
-  - Perfil fix per pacient (sexe, migració, TSI, alfabetització, cuidador, GMA);
-    l'edat es calcula a cada valoració a partir de la data de naixement.
+  - Perfil fix per pacient (sexe, migració, TSI, alfabetització, cuidador, GMA,
+    IMC de base); l'edat es calcula a cada valoració a partir de la data de
+    naixement.
   - Un nivell latent de complexitat per pacient, diferent per línia (LE > AH > AP),
     condiciona les variables clíniques; entre valoracions evoluciona poc.
   - Una valoració no feta no té fila; «No evaluable» només on el catàleg ho preveu
@@ -31,7 +37,10 @@ Segueix la lògica d'un extracte real:
 
 Abans de generar res comprova que les franges fixes de l'anonimitzador
 (`CATALOG_SCHEMES`, p. ex. Edat D5V14) encara coincideixen amb el catàleg: si
-el portal en canvia les categories, s'atura igual que amb `SCALES`.
+el portal en canvia els talls o les categories, s'atura, perquè són les franges
+que garanteixen el mapeig. Si una escala de `SCALES` ja no quadra amb les
+categories de la seva variable, només avisa: les dades d'origen no han de
+coincidir amb el catàleg, però cal revisar el mapeig de referència.
 
 Ús (dins del contenidor, des de l'arrel del repo):
     python generate_synthetic.py
@@ -42,6 +51,7 @@ import os
 import random
 import re
 import unicodedata
+import warnings
 from datetime import date, datetime, timedelta
 
 SEED        = 20261021
@@ -53,7 +63,7 @@ FIELDS      = ["patient_id", "fecha", "variable", "valor"]
 LINES = {
     "AH": {
         # (edat mínima, màxima, pes) a la primera valoració
-        "ages":   [(0, 1, 2), (2, 17, 6), (18, 64, 37), (65, 74, 19), (75, 89, 29), (90, 100, 7)],
+        "ages":   [(0, 1, 2), (2, 17, 6), (18, 45, 13), (46, 64, 24), (65, 74, 19), (75, 89, 29), (90, 100, 7)],
         "latent": [(0.30, 2, 7), (0.35, 4, 5), (0.25, 6, 3), (0.10, 10, 2)],   # mescla de betes
         "gamma":  (1.2, 2.0),           # asimetria: com més alta, més població a les categories lleus
         "acute":  1.0,                  # pes de la complexitat en les variables agudes (ACUTE)
@@ -63,7 +73,7 @@ LINES = {
         "gap_days": (1, 10),
     },
     "AP": {
-        "ages":   [(0, 1, 3), (2, 17, 12), (18, 64, 50), (65, 74, 15), (75, 89, 17), (90, 100, 3)],
+        "ages":   [(0, 1, 3), (2, 17, 12), (18, 45, 24), (46, 64, 26), (65, 74, 15), (75, 89, 17), (90, 100, 3)],
         "latent": [(0.50, 2, 8), (0.30, 4, 5), (0.15, 6, 3), (0.05, 10, 2)],
         "gamma":  (1.5, 2.5),
         "acute":  0.45,
@@ -73,7 +83,7 @@ LINES = {
         "gap_days": (30, 180),
     },
     "LE": {
-        "ages":   [(50, 64, 8), (65, 74, 17), (75, 89, 50), (90, 102, 25)],
+        "ages":   [(40, 45, 1), (46, 64, 7), (65, 74, 17), (75, 89, 50), (90, 102, 25)],
         "latent": [(0.10, 2, 7), (0.25, 4, 5), (0.35, 6, 3), (0.30, 10, 2)],
         "gamma":  (1.0, 1.6),
         "acute":  0.55,
@@ -84,8 +94,11 @@ LINES = {
     },
 }
 
-# ── Escales: valors crus possibles per a cada categoria AVALUABLE, en l'ordre
-# del catàleg. None = la categoria no té rang i es registra amb l'etiqueta.
+# ── Escales d'origen: valors que registra el sistema d'origen per a cada
+# categoria AVALUABLE, en l'ordre del catàleg (és el mapeig de referència).
+# None = la categoria no té rang i es registra amb l'etiqueta del catàleg.
+# Una categoria amb més d'un valor = l'escala d'origen té més graus (mapeig
+# de molts a un). Variables sense entrada: etiquetes del catàleg.
 def _r(lo, hi, step=1):
     n = int(round((hi - lo) / step))
     return [round(lo + i * step, 2) for i in range(n + 1)]
@@ -98,28 +111,35 @@ SCALES = {
     "D1V03": [[0], [1], [2], [3], [4]],                                      # AM-PAC (codi 0–4)
     "D1V04": [_r(0, 2), _r(3, 11)],                                          # Downton
     "D1V05": [_r(19, 23), _r(15, 18), [13, 14], _r(10, 12), _r(6, 9)],       # Braden
+    # Audició: graus propis de l'origen; severa i profunda van a «grave o completa»
+    "D1V09": [["Normal"], ["Hipoacusia leve"], ["Hipoacusia moderada"],
+              ["Hipoacusia severa", "Hipoacusia severa", "Hipoacusia profunda / cofosis"]],
     "D1V11": [_r(12, 14), _r(8, 11), _r(0, 7)],                              # MNA-SF
     "D1V13": [_r(0, 2), _r(3, 40)],                                          # EAT-10
+    "D1V14": [["Autónomo"], ["Necesita supervisión"], ["Ayuda parcial"], ["Dependiente"]],  # autocura
     "D2V01": [_r(25, 30), _r(20, 24), _r(14, 19), _r(0, 13)],                # MMSE
     "D2V06": [[0], _r(5, 44), _r(45, 74), _r(75, 100)],                      # EVA 0–100
+    "D2V07": [["No"], ["Leve"], ["Moderado"], ["Intenso"]],                  # dolor crònic
     "D2V08": [_r(0, 4), _r(5, 9), _r(10, 14), _r(15, 21)],                   # GAD-7
     "D2V09": [_r(0, 4), _r(5, 9), _r(10, 14), _r(15, 19), _r(20, 27)],       # PHQ-9
     "D2V12": [[0], [1, 2], _r(3, 5), _r(6, 10)],                             # DAST-10
     "D3V06": [_r(0, 3), _r(4, 20)],                                          # Padua
     "D3V07": [_r(70, 179), _r(180, 400), _r(54, 69), _r(35, 53), None, None],# glucèmia mg/dL; nivell 3 i crisi: esdeveniments
+    "D3V10": [[1], [2], [3], [4], [5]],                                      # ítem d'habitatge de Gijón
     "D4V02": [[0], [1, 2], _r(3, 5)],                                        # Fried
     "D4V07": [_r(0, 4), _r(5, 9), _r(10, 20)],                               # nre. de fàrmacs
-    "D4V08": [_r(18.5, 29.9, 0.1), _r(14.5, 18.4, 0.1) + _r(30.0, 42.0, 0.1)],  # IMC
+    "D4V08": [_r(13.0, 18.4, 0.1), _r(18.5, 24.9, 0.1), _r(25.0, 29.9, 0.1), _r(30.0, 55.0, 0.1)],  # IMC (s'extreu de bmi())
     "D5V01": [_r(57, 95), _r(19, 56)],                                       # MOS
-    "D5V02": [_r(0, 2), _r(3, 8), [9, 10], [11]],                            # De Jong Gierveld
+    "D5V02": [_r(3, 5), _r(6, 9)],                                           # UCLA-3 (s'extreu de ucla3())
     "D5V05": [_r(22, 46), _r(47, 55), _r(56, 110)],                          # Zarit
     "D5V09": [[h for h in _HLS if h > 83.33], [h for h in _HLS if 66.67 < h <= 83.33],
               [h for h in _HLS if 50 < h <= 66.67], [h for h in _HLS if h <= 50]],  # HLS19-Q12
 }
 
-# Instruments d'adults: no es registren en menors de 18 anys
+# Instruments d'adults: no es registren en menors de 18 anys (l'IMC dels menors
+# es valora per percentils, no amb els talls d'adult del catàleg)
 ADULT_ONLY = {"D1V01", "D1V02", "D1V11", "D1V13", "D2V01", "D2V07", "D2V08", "D2V09",
-              "D2V12", "D3V06", "D4V02", "D5V01", "D5V02", "D5V09"}
+              "D2V12", "D3V06", "D4V02", "D4V08", "D5V01", "D5V02", "D5V09"}
 # Valoracions que no es poden fer bé si el pacient no es comunica (més «No evaluable»)
 COMMUNICATION_DEPENDENT = {"D1V14", "D2V02", "D2V06", "D2V07", "D2V12"}
 # Situacions agudes: depenen sobretot de la línia (hospital), no de la complexitat
@@ -153,23 +173,35 @@ def load_catalog(catalog_dir: str = CATALOG_DIR) -> list[dict]:
 
     out = []
     for v in variables:
-        vc = sorted(cats.get(v["var_id"], []), key=lambda c: int(c["orden"]))
-        if not vc:
-            raise ValueError(f"{v['var_id']} és activa però no té categories al catàleg")
+        vid = v["var_id"]
+        vc = sorted(cats.get(vid, []), key=lambda c: int(c["orden"]))
         evaluable = [c["categoria"] for c in vc if c["no_evaluable"] != "1"]
-        scale = SCALES.get(v["var_id"])
-        if scale is not None and len(scale) != len(evaluable):
-            raise ValueError(f"{v['var_id']}: l'escala té {len(scale)} trams però el catàleg "
-                             f"{len(evaluable)} categories avaluables — revisa SCALES")
+        scale = SCALES.get(vid)
+        if scale is None:
+            if not evaluable:
+                raise ValueError(f"{vid} és activa però no té categories al catàleg ni escala a SCALES")
+            levels = [[label] for label in evaluable]
+        elif len(scale) == len(evaluable):
+            levels = [s if s is not None else [label] for s, label in zip(scale, evaluable)]
+        else:
+            # L'origen no ha de coincidir amb el catàleg: es genera igual amb
+            # l'escala pròpia, però el mapeig de referència ja no és per categoria.
+            if any(s is None for s in scale):
+                raise ValueError(f"{vid}: l'escala usa etiquetes del catàleg (None) però no en té "
+                                 f"el mateix nombre de categories — revisa SCALES")
+            warnings.warn(f"{vid} «{v['variable']}»: l'escala d'origen té {len(scale)} graus i el catàleg "
+                          f"{len(evaluable)} categories avaluables; el mapeig de referència de SCALES ja "
+                          f"no correspon al catàleg — revisa'l", stacklevel=2)
+            levels = scale
         out.append({
-            "id":         v["var_id"],
+            "id":         vid,
             "domain_id":  v["dominio_id"],
             "domain":     v["dominio"],
             "name":       v["variable"],
             "evaluable":  evaluable,
             "no_eval":    next((c["categoria"] for c in vc if c["no_evaluable"] == "1"), None),
             "has_ref":    any(c["es_referencia"] == "1" for c in vc),
-            "scale":      scale,
+            "levels":     levels,           # valors d'origen per categoria, en l'ordre del catàleg
         })
     return out
 
@@ -253,10 +285,23 @@ def _ordinal(rng, z, n, a, gamma):
 
 
 def _value(rng, var, idx):
-    """Valor cru de la categoria idx: puntuació dins del seu tram, o l'etiqueta."""
-    if var["scale"] is not None and var["scale"][idx] is not None:
-        return _fmt(rng.choice(var["scale"][idx]))
-    return var["evaluable"][idx]
+    """Valor d'origen del grau idx: puntuació dins del seu tram, codi propi o etiqueta."""
+    v = rng.choice(var["levels"][idx])
+    return v if isinstance(v, str) else _fmt(v)
+
+
+def bmi_baseline(rng, age: int, z: float) -> float:
+    """IMC de base d'un adult: puja amb l'edat fins als 70 i baixa a partir dels
+    75; la complexitat alta (fragilitat, malnutrició) el fa baixar. Mitjana de
+    població ≈ 26, amb un 2-4 % de baix pes i un 15-20 % d'obesitat."""
+    mean = 24.3 + 0.06 * (min(age, 70) - 18) - 0.08 * max(0, age - 75) - 4.0 * max(0.0, z - 0.55)
+    return round(_clip(rng.gauss(mean, 4.3), 13.0, 55.0), 1)
+
+
+def ucla3(rng, z: float, age: int, lives_alone_risk: float) -> int:
+    """UCLA-3: tres ítems d'1 (gairebé mai) a 3 (sovint), total 3–9."""
+    p = _clip(0.12 + 0.35 * z + 0.10 * (age >= 75) + lives_alone_risk, 0.02, 0.9)
+    return sum(1 + (rng.random() < p) + (rng.random() < p * 0.45) for _ in range(3))
 
 
 def make_profile(rng, line_cfg, catalog_by_id, first_visit: date) -> dict:
@@ -280,6 +325,7 @@ def make_profile(rng, line_cfg, catalog_by_id, first_visit: date) -> dict:
                   if age0 >= 65 else
                   [("TSI 003", 30), ("TSI 004", 48), ("TSI 005-00", 3), ("TSI 001", 12), ("TSI 006", 7)]))
     p["D5V03"] = "No dispone de cuidador" if rng.random() < 0.2 else "Dispone de cuidador"
+    p["bmi"]   = bmi_baseline(rng, max(age0, 18), z)
     hls = catalog_by_id["D5V09"]
     p["D5V09"] = _value(rng, hls, _ordinal(rng, 0.35 + 0.3 * age_f, len(hls["evaluable"]), 0.8, 1.2))
 
@@ -295,9 +341,9 @@ def make_profile(rng, line_cfg, catalog_by_id, first_visit: date) -> dict:
     return p
 
 
-def visit_value(rng, var, params, z, age):
+def visit_value(rng, var, params, z, age, profile):
     """Valor d'una variable que pot canviar entre valoracions."""
-    vid, n = var["id"], len(var["evaluable"])
+    vid, n = var["id"], len(var["levels"])
     if var["no_eval"]:
         p_ne = 0.02 + (0.10 if vid in COMMUNICATION_DEPENDENT and z > 0.75 else 0)
         if rng.random() < p_ne:
@@ -314,10 +360,14 @@ def visit_value(rng, var, params, z, age):
     if vid == "D3V07":   # glucèmia: majoritàriament normal, alteracions segons z
         idx = _weighted(rng, [(0, 1.0), (1, 0.04 + 0.12 * z), (2, 0.02), (3, 0.008), (4, 0.003), (5, 0.003)])
         return _value(rng, var, idx)
-    if vid == "D4V08":   # IMC: 60 % de les alteracions són obesitat, 40 % baix pes
-        if _ordinal(rng, z, 2, params["a"], params["gamma"]) == 0:
+    if vid == "D3V10":   # habitatge (Gijón): depèn sobretot de l'edat; el tipus de problema, a l'atzar
+        if rng.random() >= 0.12 + 0.30 * _clip((age - 50) / 45) + 0.10 * z:
             return _value(rng, var, 0)
-        return _fmt(rng.choice(_r(30.0, 42.0, 0.1) if rng.random() < 0.6 else _r(14.5, 18.4, 0.1)))
+        return _value(rng, var, _weighted(rng, [(1, 45), (2, 20), (3, 27), (4, 8)]))
+    if vid == "D4V08":   # IMC: el de base del pacient, amb la variació d'una pesada a l'altra
+        return _fmt(round(_clip(profile["bmi"] + rng.gauss(0, 0.4), 13.0, 55.0), 1))
+    if vid == "D5V02":   # UCLA-3, puntuació 3–9
+        return str(ucla3(rng, z, age, 0.10 if profile["D5V03"] == "No dispone de cuidador" else 0.0))
     return _value(rng, var, _ordinal(rng, z, n, params["a"], params["gamma"]))
 
 
@@ -361,7 +411,7 @@ def generate_rows(line: str, catalog: list[dict], n_patients: int = N_PATIENTS, 
                 elif vid in STABLE:
                     val = profile[vid]
                 else:
-                    val = visit_value(rng, var, params[vid], z, age)
+                    val = visit_value(rng, var, params[vid], z, age, profile)
                 rows.append({"patient_id": pid, "fecha": stamp, "variable": var["name"], "valor": val})
             z = _clip(z + rng.gauss(*cfg["drift"]))
     rng.shuffle(rows)
