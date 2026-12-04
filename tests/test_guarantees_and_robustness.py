@@ -1,5 +1,5 @@
 """
-Regression tests for the 2026-10-21 audit backlog (CLAUDE.md §14).
+Regression tests for the 2026-10-21 audit backlog.
 
   B1  keyed patient hash: the key never leaves the process
   B2  no external network calls from the HTML report

@@ -27,7 +27,19 @@ No data leaves the server. Everything runs locally, with no dependency on extern
 
 ## Quick start
 
-### Option A — Pre-built image (recommended, no internet required on the target machine)
+### Option A — File from the project SharePoint (recommended, with or without internet)
+
+Download `local-anonymizer-4.4.0.tar.gz` from the tool folder and, in a terminal opened in the folder of the file (Linux or Windows, x86-64 machine with Docker):
+
+```bash
+docker load -i local-anonymizer-4.4.0.tar.gz
+docker run -d --name local-anonymizer --restart unless-stopped -p 127.0.0.1:8092:8000 ghcr.io/ps7pep/local-anonymizer:4.4.0
+# → http://localhost:8092
+```
+
+To stop it: `docker rm -f local-anonymizer`. To update, run that same command first and repeat the steps with the new version. If the Datathon tool is still on the machine, remove it first (`docker rm -f datathon-anonymizer`): it uses the same port.
+
+### Option B — Pre-built image from the registry (requires internet)
 
 ```bash
 # 1. Clone the repository (only needs docker-compose.yml and sample_data/)
@@ -41,7 +53,7 @@ docker compose up -d
 # → http://localhost:8092
 ```
 
-### Option B — Build from source (requires internet)
+### Option C — Build from source (requires internet)
 
 ```bash
 git clone https://github.com/Ps7Pep/local-anonymizer.git
@@ -49,7 +61,7 @@ cd local-anonymizer
 docker compose up --build -d
 ```
 
-### Option C — Air-gapped / no internet server (SERGAS, hospital networks)
+### Option D — Offline server with Docker Compose
 
 From a machine with internet access:
 ```bash
@@ -272,7 +284,7 @@ local-anonymizer/
 ├── catalogo_cci_sns/              # CCI-SNS variables and provisional categories (copy; used by the generator)
 │
 ├── generate_synthetic.py          # Generates the single-file synthetic dataset
-├── generate_multifile_sample.py   # Splits it into the 4 thematic files (exact partition)
+├── generate_multifile_sample.py   # Splits it into 5 files per line, one per domain (exact partition)
 ├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt

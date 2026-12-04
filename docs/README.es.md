@@ -27,6 +27,20 @@ Ningún dato sale del servidor. Todo se ejecuta en local, sin dependencia de ser
 
 ## Inicio rápido
 
+### Opción A — Fichero del SharePoint del proyecto (recomendada, con o sin internet)
+
+Descarga `local-anonymizer-4.4.0.tar.gz` de la carpeta de la herramienta y, desde una terminal en la carpeta del fichero (Linux o Windows, equipo x86-64 con Docker):
+
+```bash
+docker load -i local-anonymizer-4.4.0.tar.gz
+docker run -d --name local-anonymizer --restart unless-stopped -p 127.0.0.1:8092:8000 ghcr.io/ps7pep/local-anonymizer:4.4.0
+# → http://localhost:8092
+```
+
+Para pararla: `docker rm -f local-anonymizer`. Para actualizar, ejecuta antes ese mismo comando y repite los pasos con la versión nueva. Si en el equipo sigue la herramienta del Datathon, quítala antes (`docker rm -f datathon-anonymizer`): usa el mismo puerto.
+
+### Opción B — Desde el repositorio (requiere internet)
+
 ```bash
 # 1. Clona el repositorio
 git clone https://github.com/Ps7Pep/local-anonymizer.git
@@ -243,7 +257,7 @@ local-anonymizer/
 ├── catalogo_cci_sns/              # Variables y categorías provisionales CCI-SNS (copia; las usa el generador)
 │
 ├── generate_synthetic.py          # Genera el dataset sintético (perfil fijo por paciente)
-├── generate_multifile_sample.py   # Lo reparte en los 4 ficheros temáticos (partición exacta)
+├── generate_multifile_sample.py   # Lo reparte en 5 ficheros por línea, uno por dominio (partición exacta)
 ├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt
